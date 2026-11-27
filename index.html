@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4fd8">
+<title>캠퍼스 셔틀 · 실시간 조회와 좌석 예약</title>
+<style>
+:root{
+  --bg:#f3f5f9; --card:#fff; --ink:#151a26; --ink2:#5b6478; --line:#e4e8f0;
+  --pri:#1f4fd8; --pri-soft:#e8eefc;
+  --ok:#14874f; --ok-soft:#e3f5ec;
+  --mid:#b26b00; --mid-soft:#fff2dc;
+  --hi:#c9362c; --hi-soft:#fde8e6;
+  --full:#4b4f5c; --full-soft:#e9eaee;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+
+/* header */
+.top{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px}
+.top-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:19px;font-weight:800;letter-spacing:-.3px}
+.sub{font-size:12px;opacity:.8;margin-top:2px;font-variant-numeric:tabular-nums}
+.stop-pick select{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.16) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='white'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:8px 32px 8px 14px;font-weight:700;font-size:14px}
+.stop-pick option{color:#000}
+.qr-banner{margin-top:12px;background:rgba(255,255,255,.14);border-radius:12px;padding:9px 12px;font-size:13px;display:flex;gap:8px;align-items:center}
+.qr-banner b{font-weight:800}
+.qr-banner[hidden]{display:none}
+
+main{padding:16px}
+h2{font-size:16px;font-weight:800;margin:22px 4px 10px;letter-spacing:-.2px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:12px;color:var(--ink2);font-weight:500}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 1px 2px rgba(20,30,60,.05);margin-bottom:10px}
+
+/* bus card */
+.bus{display:grid;gap:12px}
+.bus-head{display:flex;justify-content:space-between;align-items:flex-start}
+.bus-name{font-weight:800;font-size:15px}
+.bus-where{font-size:12.5px;color:var(--ink2);margin-top:3px}
+.eta{text-align:right}
+.eta b{font-size:26px;font-weight:800;color:var(--pri);font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.eta span{font-size:13px;color:var(--pri);font-weight:700;margin-left:2px}
+.eta.now b{font-size:18px}
+.seats{display:flex;align-items:center;gap:10px}
+.meter{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;transition:width .6s}
+.seat-txt{font-size:13px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.seat-txt b{color:var(--ink);font-size:15px}
+.badge{display:inline-block;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:99px;vertical-align:1px}
+.g-ok{background:var(--ok-soft);color:var(--ok)} .m-ok{background:var(--ok)}
+.g-mid{background:var(--mid-soft);color:var(--mid)} .m-mid{background:var(--mid)}
+.g-hi{background:var(--hi-soft);color:var(--hi)} .m-hi{background:var(--hi)}
+.g-full{background:var(--full-soft);color:var(--full)} .m-full{background:var(--full)}
+.g-extra{background:var(--pri-soft);color:var(--pri)}
+
+.btn{display:block;width:100%;padding:13px;border-radius:12px;font-weight:800;font-size:15px;text-align:center;background:var(--pri);color:#fff;transition:transform .1s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--pri-soft);color:var(--pri)}
+.btn.warn{background:var(--mid-soft);color:var(--mid)}
+.btn.danger{background:var(--hi-soft);color:var(--hi)}
+.btn[disabled]{background:var(--line);color:var(--ink2);cursor:default}
+.btn.sm{display:inline-block;width:auto;padding:8px 12px;font-size:13px;border-radius:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mine{font-size:12.5px;color:var(--pri);font-weight:700;background:var(--pri-soft);padding:8px 10px;border-radius:10px}
+
+.empty{text-align:center;color:var(--ink2);font-size:14px;padding:28px 10px;line-height:1.6}
+.empty .big{font-size:34px;margin-bottom:6px}
+
+/* route map */
+.route{position:relative;padding:4px 0 4px 0}
+.route-line{position:absolute;left:62px;top:14px;bottom:14px;width:4px;background:var(--line);border-radius:4px}
+.stop-row{position:relative;display:flex;align-items:center;height:46px}
+.stop-row .t{width:46px;font-size:11px;color:var(--ink2);text-align:right;padding-right:6px;font-variant-numeric:tabular-nums}
+.stop-dot{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #b6bfd1;margin-left:7px}
+.stop-row .n{margin-left:14px;font-size:14px;font-weight:600}
+.stop-row.cur .stop-dot{border-color:var(--pri);background:var(--pri);box-shadow:0 0 0 5px var(--pri-soft)}
+.stop-row.cur .n{color:var(--pri);font-weight:800}
+.stop-row .w{margin-left:auto;font-size:12px;color:var(--ink2)}
+.bus-pin{position:absolute;left:49px;z-index:2;transform:translateY(-50%);transition:top 1s linear;display:flex;align-items:center;gap:6px;pointer-events:none}
+.bus-pin .p{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 2px 6px rgba(31,79,216,.35)}
+.bus-pin.extra .p{background:#7a3fd8}
+.bus-pin .p{font-weight:800;border:3px solid #fff}
+.bus-pin .p.b-ok{border-color:var(--ok)}.bus-pin .p.b-mid{border-color:#f0a020}.bus-pin .p.b-hi{border-color:var(--hi)}.bus-pin .p.b-full{border-color:var(--full)}
+.stop-row.loop{opacity:.45}
+.route-foot{font-size:11.5px;color:var(--ink2);margin-top:6px;padding-left:4px}
+
+/* how */
+.how{display:grid;gap:10px}
+.how div{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5}
+.how .k{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pri-soft);color:var(--pri);font-weight:800;display:grid;place-items:center;font-size:13px}
+.how b{display:block;font-size:14px}
+.how span{color:var(--ink2)}
+
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:20}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,15,30,.45);animation:fade .2s}
+.sheet-body{position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:#fff;border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .25s ease-out}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+.sheet h3{font-size:18px;font-weight:800}
+.sheet .desc{font-size:13px;color:var(--ink2);margin:4px 0 14px}
+
+.bus-front{text-align:center;font-size:11px;color:var(--ink2);background:var(--bg);border-radius:10px 10px 4px 4px;padding:6px;margin-bottom:10px}
+.seatmap{display:grid;grid-template-columns:repeat(2,1fr) 18px repeat(2,1fr);gap:7px;margin-bottom:12px}
+.seat{height:38px;border-radius:9px;font-size:12px;font-weight:700;display:grid;place-items:center;border:1.5px solid var(--line);background:#fff;font-variant-numeric:tabular-nums}
+.seat.taken{background:var(--full-soft);border-color:var(--full-soft);color:#a3a8b5}
+.seat.held{background:repeating-linear-gradient(45deg,#eef0f5,#eef0f5 4px,#f8f9fb 4px,#f8f9fb 8px);color:#a3a8b5;border-color:var(--line)}
+.seat.pick{background:var(--pri);border-color:var(--pri);color:#fff}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px;border:1.5px solid var(--line)}
+
+/* ticket */
+.ticket{background:linear-gradient(160deg,#1f4fd8,#3a6bf0);color:#fff;border-radius:20px;padding:20px;position:relative;overflow:hidden}
+.ticket .lbl{font-size:12px;opacity:.75}
+.ticket .val{font-size:17px;font-weight:800;margin-top:2px}
+.ticket .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.ticket .seatno{font-size:44px;font-weight:900;line-height:1;letter-spacing:-1px}
+.ticket .cut{border-top:2px dashed rgba(255,255,255,.35);margin:18px -20px;position:relative}
+.ticket .cut:before,.ticket .cut:after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
+.ticket .cut:before{left:-10px}.ticket .cut:after{right:-10px}
+.code{display:flex;gap:14px;align-items:center}
+.code canvas{background:#fff;border-radius:10px;padding:6px;width:92px;height:92px}
+.code .num{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:2px}
+.status{display:inline-block;margin-top:6px;background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800}
+
+.hist{font-size:13px}
+.hist li{list-style:none;display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist li:last-child{border:0}
+.hist span{color:var(--ink2)}
+
+/* ops */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:#fff;border-radius:14px;padding:12px}
+.kpi .k{font-size:11.5px;color:var(--ink2)}
+.kpi .v{font-size:22px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.ops-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.ops-row:last-child{border:0;padding-bottom:2px}
+.ops-row:first-child{padding-top:2px}
+.ops-row .nm{font-weight:800;font-size:14.5px}
+.ops-row .dt{font-size:12px;color:var(--ink2);margin-top:3px;line-height:1.5}
+.ops-row .dt b{color:var(--ink)}
+.ops-row.need .nm:after{content:"배차 필요";margin-left:6px;font-size:11px;font-weight:800;color:var(--hi);background:var(--hi-soft);padding:2px 7px;border-radius:99px;vertical-align:1px}
+.bar{height:6px;border-radius:9px;background:var(--line);margin-top:7px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.log{font-size:12.5px;color:var(--ink2);line-height:1.7;max-height:160px;overflow:auto}
+.log b{color:var(--ink)}
+.qrlinks a{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
+.qrlinks a:last-child{border:0}
+.qrlinks a span{color:var(--pri);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* tabbar */
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:#98a0b2;padding:6px 0;position:relative}
+.tabbar .ic{font-size:19px;line-height:1}
+.tabbar button.on{color:var(--pri)}
+.tabbar i{position:absolute;top:4px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--hi)}
+
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#151a26;color:#fff;font-size:13.5px;font-weight:600;padding:11px 16px;border-radius:12px;z-index:30;max-width:calc(100% - 32px);text-align:center;animation:fade .2s}
+
+/* direction switch */
+.dirs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e6eaf2;padding:4px;border-radius:14px;margin-bottom:6px}
+.dirs button{padding:10px 6px;border-radius:11px;font-size:13.5px;font-weight:800;color:var(--ink2)}
+.dirs button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(20,30,60,.12)}
+.dirs button[disabled]{opacity:.45;cursor:default}
+.bus-pin .p small{font-size:10px;margin-left:1px}
+.bus-pin{left:44px}
+.bus-pin .p{width:auto;min-width:36px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:1px}
+.bus-pin.d1 .p{background:#0f8a6a}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <div class="brand">캠퍼스 셔틀</div>
+        <div class="sub" id="clock"></div>
+      </div>
+      <label class="stop-pick">
+        <span class="sr">정류장 선택</span>
+        <select id="stopSelect"></select>
+      </label>
+    </div>
+    <div id="qrBanner" class="qr-banner" hidden></div>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabbar">
+    <button data-tab="live" class="on"><span class="ic">◎</span>실시간</button>
+    <button data-tab="ticket"><span class="ic">▤</span>내 예약<i id="ticketDot" hidden></i></button>
+    <button data-tab="ops"><span class="ic">⚙</span>운영</button>
+  </nav>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-body" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+/* 캠퍼스 셔틀 — 정류장 QR 기반 실시간 조회 · 좌석 예약 (데모)
+ * 노선: 천안캠퍼스 → … → 아산캠퍼스 (아캠행), 아산캠퍼스 → … → 천안캠퍼스 (천캠행) 왕복
+ * 실제 서비스에서는 차량 GPS와 버스카드 승·하차 태그 데이터가 서버에서 들어옵니다.
+ * 이 데모는 그 데이터를 브라우저 안에서 시뮬레이션합니다.
+ */
+(() => {
+  'use strict';
+
+  // ---------- 설정 ----------
+  const STOPS = [
+    { id: 'cheonan-campus', name: '천안캠퍼스',  peak: 0.50 },
+    { id: 'terminal',       name: '천안터미널',  peak: 0.45 },
+    { id: 'cheonan-stn',    name: '천안역',      peak: 0.50 },
+    { id: 'hospital',       name: '충무병원',    peak: 0.15 },
+    { id: 'yongam',         name: '용암마을',    peak: 0.20 },
+    { id: 'ktx',            name: '천안아산역',  peak: 0.45 },
+    { id: 'asan-campus',    name: '아산캠퍼스',  peak: 0.50 },
+  ];
+  const N = STOPS.length;
+  const L = 2 * (N - 1);   // 왕복 한 바퀴 구간 수
+  const DIRS = [
+    { key: 'asan',    name: '아산캠퍼스행', short: '아캠행', arrow: '↓' },
+    { key: 'cheonan', name: '천안캠퍼스행', short: '천캠행', arrow: '↑' },
+  ];
+  const CAP = 40;          // 좌석 수 (10열 × 4)
+  const SEG_MIN = 5;       // 정류장 간 운행 시간(분)
+  const STEP = 1 / 20;     // 1초에 이동하는 구간 비율 → 시간 15배속
+  const DWELL = 3;         // 정류장 정차(틱)
+  const TURN = 8;          // 종점 회차 대기(틱)
+  const SPARE_MAX = 2;     // 예비 차량
+  const LS = 'shuttle-demo-v3';
+
+  // ---------- 유틸 ----------
+  const $ = (s, el = document) => el.querySelector(s);
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pad = n => String(n).padStart(2, '0');
+  const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const stopIdx = id => STOPS.findIndex(s => s.id === id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- 승차 지점 ----------
+  // 버스 위치 t ∈ [0, L): 0~N-1 은 아캠행, N-1~L 은 천캠행.
+  // 승차 지점 p(정수): 정류장 + 방향. 천캠(p=0)은 아캠행만, 아캠(p=N-1)은 천캠행만.
+  const ptStop = p => (p <= N - 1 ? p : L - p);
+  const ptDir = p => (p < N - 1 ? 0 : 1);
+  const validDir = (s, d) => !(s === N - 1 && d === 0) && !(s === 0 && d === 1);
+  const pointOf = (s, d) => (d === 0 ? s : (L - s) % L);
+  const ptName = p => `${STOPS[ptStop(p)].name} (${DIRS[ptDir(p)].short})`;
+  const busDir = b => (b.t < N - 1 ? 0 : 1);
+  const busStopPos = b => (b.t <= N - 1 ? b.t : L - b.t); // 0(천캠)~N-1(아캠)
+
+  // ---------- 상태 ----------
+  const buses = [];
+  const waiting = [...Array(L)].map((_, p) => { const s = STOPS[ptStop(p)]; return rnd(3, 10) + (s.peak > 0.4 ? 8 : 0); });
+  const otherWait = [...Array(L)].map(() => 0);   // 다른 학생들의 대기 신청 수
+  const opsLog = [];
+  let spareUsed = 0;
+  let tab = 'live';
+  let cur = 0;      // 현재 정류장 index
+  let curDir = 0;   // 0 아캠행, 1 천캠행
+  let fromQR = false;
+
+  // 저장소: 브라우저가 막아도(미리보기·일부 앱 내 브라우저) 메모리로 동작
+  const store = (() => { try { const k = '__t'; localStorage.setItem(k, k); localStorage.removeItem(k); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } }; } })();
+  const saved = (() => { try { return JSON.parse(store.getItem(LS)) || {}; } catch { return {}; } })();
+  let mine = saved.mine || null;        // {busId, busName, point, seat, code, status, at}
+  let myWait = saved.myWait || null;    // {point, at}
+  let history = saved.history || [];
+  const persist = () => store.setItem(LS, JSON.stringify({ mine, myWait, history }));
+
+  function makeBus(id, name, t, load, extra = false) {
+    const seats = shuffle([...Array(CAP)].map((_, i) => i + 1));
+    const b = { id, name, t, extra, dwell: 0, onboard: new Set(seats.slice(0, load)), held: new Map() };
+    seats.slice(load, load + rnd(0, 3)).forEach(no => {
+      const p = (Math.ceil(t) + rnd(0, 3)) % L;
+      if (p !== 0 && p !== N - 1 || ptDir(p) === busDir(b)) b.held.set(no, p);
+    });
+    buses.push(b);
+    return b;
+  }
+  makeBus('B1', '1호차', 1.4, 30);   // 아캠행, 천안터미널 → 천안역
+  makeBus('B2', '2호차', 4.6, 34);   // 아캠행, 용암마을 → 천안아산역
+  makeBus('B3', '3호차', 8.3, 16);   // 천캠행, 천안아산역 → 용암마을 쪽
+
+  // 저장된 예약 복원 (추가 배차 차량 예약은 새로고침 시 사라짐)
+  if (mine && mine.status === 'reserved') {
+    const b = buses.find(x => x.id === mine.busId);
+    if (!b) mine = null;
+    else { b.onboard.delete(mine.seat); b.held.delete(mine.seat); }
+  }
+  if (mine && mine.status !== 'reserved') mine = null;
+
+  // URL ?stop=ktx&dir=cheonan (정류장 QR)
+  const params = new URLSearchParams(location.search);
+  const qs = stopIdx(params.get('stop') || '');
+  if (qs >= 0) { cur = qs; fromQR = true; }
+  const qd = DIRS.findIndex(d => d.key === params.get('dir'));
+  curDir = qd >= 0 ? qd : 0;
+  if (!validDir(cur, curDir)) curDir = 1 - curDir;
+
+  // ---------- 계산 ----------
+  const isMineOn = b => mine && mine.status === 'reserved' && mine.busId === b.id;
+  const used = b => b.onboard.size + b.held.size + (isMineOn(b) ? 1 : 0);
+  const avail = b => CAP - used(b);
+  const freeSeats = b => [...Array(CAP)].map((_, i) => i + 1)
+    .filter(n => !b.onboard.has(n) && !b.held.has(n) && !(isMineOn(b) && mine.seat === n));
+  function grade(b) {
+    const r = used(b) / CAP;
+    if (r >= 1) return { t: '만석', c: 'full' };
+    if (r >= 0.8) return { t: '혼잡', c: 'hi' };
+    if (r >= 0.5) return { t: '보통', c: 'mid' };
+    return { t: '여유', c: 'ok' };
+  }
+  // 승차 지점 p까지 남은 구간 수
+  function dist(b, p) {
+    let d = (p - b.t + L) % L;
+    if (d < 1e-6 && b.dwell > 0) return 0;
+    if (d < 1e-6) d = L;
+    return d;
+  }
+  const etaMin = (b, p) => Math.ceil(dist(b, p) * SEG_MIN) + (crossesTurn(b, p) ? Math.ceil(TURN * SEG_MIN * STEP) : 0);
+  // 종점 회차를 거쳐야 오는지
+  function crossesTurn(b, p) {
+    const d = dist(b, p); if (d === 0) return false;
+    for (const end of [0, N - 1]) { const e = (end - b.t + L) % L; if (e > 1e-6 && e < d) return true; }
+    return false;
+  }
+  const atPoint = b => (b.dwell > 0 ? Math.round(b.t) % L : -1);
+  function where(b) {
+    const a = atPoint(b);
+    if (a >= 0) {
+      if (a === 0 || a === N - 1) return `${STOPS[ptStop(a)].name} 회차 대기 · ${DIRS[ptDir(a)].short} 출발 예정`;
+      return `${STOPS[ptStop(a)].name} 정차 중`;
+    }
+    const from = Math.floor(b.t) % L, to = (from + 1) % L;
+    return `${STOPS[ptStop(from)].name} → ${STOPS[ptStop(to)].name}`;
+  }
+  const stopsAway = (b, p) => { const d = dist(b, p); return d === 0 ? 0 : Math.ceil(d - 1e-6); };
+  const busesFor = p => [...buses].sort((a, b) => dist(a, p) - dist(b, p));
+
+  // ---------- 시뮬레이션 ----------
+  function arrive(b, p) {
+    const terminal = p === 0 || p === N - 1;
+    // 하차 (버스카드 하차 태그) — 종점에서는 전원 하차
+    const off = terminal ? [...b.onboard] : shuffle([...b.onboard]).slice(0, Math.round(b.onboard.size * Math.random() * 0.3));
+    off.forEach(n => b.onboard.delete(n));
+    // 이 지점 예약자 승차
+    for (const [no, st] of [...b.held]) if (st === p) { b.held.delete(no); b.onboard.add(no); }
+    if (isMineOn(b) && mine.point === p) {
+      b.onboard.add(mine.seat);
+      history.unshift({ text: `${b.name} ${ptName(p)} 승차 · ${mine.seat}번`, at: Date.now() });
+      mine = null; persist();
+      toast(`${b.name}에 탑승했어요. 승차 태그가 확인되었습니다.`);
+    }
+    // 현장 대기 인원 승차 (승차 태그)
+    const free = freeSeats(b);
+    const n = Math.min(waiting[p], free.length);
+    shuffle(free).slice(0, n).forEach(no => b.onboard.add(no));
+    waiting[p] -= n;
+    otherWait[p] = Math.max(0, otherWait[p] - n);
+    if (waiting[p] > 0 && free.length === n) otherWait[p] = Math.min(waiting[p], otherWait[p] + rnd(1, 3));
+  }
+
+  function tick() {
+    for (const b of buses) {
+      if (b.dwell > 0) { b.dwell--; if (b.dwell === 0) b.t = (b.t + 0.0001) % L; continue; }
+      const before = b.t;
+      const next = before + STEP;
+      if (Math.floor(next + 1e-9) > Math.floor(before + 1e-9)) {
+        const p = Math.round(next) % L;
+        b.t = p;
+        b.dwell = (p === 0 || p === N - 1) ? TURN : DWELL;
+        arrive(b, p);
+      } else b.t = next % L;
+    }
+    // 정류장 대기 인원 증가 (종점 도착 방향은 승차 없음)
+    for (let p = 0; p < L; p++) if (Math.random() < STOPS[ptStop(p)].peak * 0.7 && waiting[p] < 60) waiting[p] += rnd(1, 2);
+    // 다른 학생 예약 발생
+    if (Math.random() < 0.25) {
+      const b = buses[rnd(0, buses.length - 1)];
+      const f = freeSeats(b);
+      const p = (Math.ceil(b.t) + rnd(0, 3)) % L;
+      if (f.length > 1 && dist(b, p) > 0.5 && !crossesTurn(b, p)) b.held.set(f[rnd(0, f.length - 1)], p);
+    }
+    // 대기 신청 자동 배정: 내 승차 지점에 오는 버스에 자리가 나면 좌석 확보
+    if (myWait && !mine) {
+      const b = busesFor(myWait.point).find(x => avail(x) > 0 && dist(x, myWait.point) > 0.2);
+      if (b) reserve(b, myWait.point, freeSeats(b)[0], true);
+    }
+    render();
+  }
+
+  // ---------- 예약 ----------
+  const code = () => [...Array(6)].map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(0, 31)]).join('');
+  function reserve(b, p, seat, fromWait = false) {
+    mine = { busId: b.id, busName: b.name, point: p, seat, code: code(), status: 'reserved', at: Date.now() };
+    myWait = null;
+    history.unshift({ text: `${b.name} ${ptName(p)} ${seat}번 예약${fromWait ? ' (대기 배정)' : ''}`, at: Date.now() });
+    history = history.slice(0, 10);
+    persist();
+    toast(fromWait ? `대기하던 좌석이 확보됐어요! ${b.name} ${seat}번` : `${b.name} ${seat}번 좌석을 예약했어요.`);
+  }
+  function cancel() {
+    if (!mine) return;
+    history.unshift({ text: `${mine.busName} ${mine.seat}번 예약 취소`, at: Date.now() });
+    mine = null; persist(); toast('예약을 취소했어요.'); render();
+  }
+  function joinWait(p) {
+    myWait = { point: p, at: Date.now() };
+    history.unshift({ text: `${ptName(p)} 대기 신청`, at: Date.now() });
+    persist(); toast('대기 신청 완료. 자리가 나면 자동으로 좌석을 잡아드려요.'); render();
+  }
+  function leaveWait() { myWait = null; persist(); toast('대기 신청을 취소했어요.'); render(); }
+
+  // 추가 배차: 해당 방향 출발 종점에서 출발 (출발 종점 자체면 바로 승차)
+  function dispatch(p) {
+    if (spareUsed >= SPARE_MAX) return;
+    spareUsed++;
+    const start = ptDir(p) === 0 ? 0 : N - 1;
+    const t = p === start ? p : Math.max(start, p - 0.8);
+    const b = makeBus('E' + spareUsed, `추가 ${spareUsed}호`, t, 0, true);
+    b.held.clear();
+    if (p === start) { b.dwell = DWELL + 2; arrive(b, p); }
+    opsLog.unshift({ t: hhmm(new Date()), text: `<b>${b.name}</b> ${esc(ptName(p))} 추가 배차 (대기 ${waiting[p]}명)` });
+    toast(`${b.name}를 ${ptName(p)}에 배차했어요.`);
+    render();
+  }
+
+  // ---------- 렌더 ----------
+  const view = $('#view');
+  const curPoint = () => pointOf(cur, curDir);
+
+  function busCard(b, p) {
+    const g = grade(b), m = etaMin(b, p), away = stopsAway(b, p), a = avail(b);
+    const now = dist(b, p) === 0;
+    const turn = crossesTurn(b, p);
+    const arr = new Date(Date.now() + m * 60000);
+    const pct = Math.round(used(b) / CAP * 100);
+    let action;
+    if (isMineOn(b)) action = `<div class="mine">내 예약 · ${mine.seat}번 좌석 · ${esc(ptName(mine.point))} 승차</div>`;
+    else if (now) action = `<button class="btn ghost" disabled>지금 정차 중 · 바로 승차하세요</button>`;
+    else if (a > 0) action = `<button class="btn" data-book="${b.id}" ${mine ? 'disabled' : ''}>${mine ? '이미 예약한 좌석이 있어요' : '좌석 예약'}</button>`;
+    else action = myWait && myWait.point === p
+      ? `<button class="btn warn" disabled>대기 신청 중</button>`
+      : `<button class="btn warn" data-wait="${p}" ${mine ? 'disabled' : ''}>만석 · 대기 신청</button>`;
+    return `<div class="card bus">
+      <div class="bus-head">
+        <div>
+          <div class="bus-name">${b.name} ${b.extra ? '<span class="badge g-extra">추가 배차</span>' : ''} <span class="badge g-${g.c}">${g.t}</span></div>
+          <div class="bus-where">${DIRS[busDir(b)].short} · ${where(b)}</div>
+          <div class="bus-where">${turn ? '종점 회차 후 도착' : away > 0 ? `${away}정류장 전` : ''}</div>
+        </div>
+        <div class="eta ${now ? 'now' : ''}">${now ? '<b>도착</b>' : `<b>${m}</b><span>분</span><div class="bus-where">${hhmm(arr)} 도착 예정</div>`}</div>
+      </div>
+      <div class="seats">
+        <div class="meter"><i class="m-${g.c}" style="width:${pct}%"></i></div>
+        <div class="seat-txt">여유 <b>${a}</b> / ${CAP}석</div>
+      </div>
+      ${action}
+    </div>`;
+  }
+
+  function dirSwitch() {
+    return `<div class="dirs">${DIRS.map((d, i) => {
+      const ok = validDir(cur, i);
+      return `<button data-dir="${i}" class="${i === curDir ? 'on' : ''}" ${ok ? '' : 'disabled'}>${d.arrow} ${d.name}${ok ? '' : ' (종점)'}</button>`;
+    }).join('')}</div>`;
+  }
+
+  function routeMap() {
+    const H = 46;
+    const rows = STOPS.map((s, i) => {
+      const ok = validDir(i, curDir);
+      const p = pointOf(i, curDir);
+      const next = ok ? busesFor(p)[0] : null;
+      return `<div class="stop-row ${i === cur ? 'cur' : ''}">
+        <div class="t">${next ? (dist(next, p) === 0 ? '도착' : etaMin(next, p) + '분') : ''}</div>
+        <div class="stop-dot"></div><div class="n">${s.name}</div>
+        <div class="w">${ok ? `대기 ${waiting[p]}명` : '하차 종점'}</div></div>`;
+    }).join('');
+    const pins = buses.map(b => {
+      const top = 4 + H / 2 + busStopPos(b) * H;
+      const g = grade(b);
+      const short = b.extra ? 'E' + b.id.slice(1) : b.id.slice(1);
+      return `<div class="bus-pin ${b.extra ? 'extra' : ''} d${busDir(b)}" style="top:${top}px"><div class="p b-${g.c}" title="${b.name} ${DIRS[busDir(b)].short} ${g.t}">${short}<small>${DIRS[busDir(b)].arrow}</small></div></div>`;
+    }).join('');
+    return `<div class="card"><div class="route"><div class="route-line"></div>${rows}${pins}</div>
+      <div class="route-foot">↓ 아캠행 · ↑ 천캠행 · 네모 숫자는 호차(E는 추가 배차), 테두리 색은 혼잡도<br>왼쪽 시간과 대기 인원은 선택한 방향(${DIRS[curDir].short}) 기준</div></div>`;
+  }
+
+  function renderLive() {
+    const p = curPoint();
+    const list = busesFor(p);
+    const waitNote = myWait && myWait.point === p
+      ? `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div style="font-size:13.5px"><b>${esc(ptName(p))} 대기 신청 중</b><div style="color:var(--ink2);font-size:12.5px;margin-top:2px">자리가 나거나 추가 배차되면 자동으로 좌석이 잡혀요</div></div>
+          <button class="btn sm danger" data-leave>취소</button></div>` : '';
+    view.innerHTML = `
+      ${dirSwitch()}
+      <h2>${esc(STOPS[cur].name)} · ${DIRS[curDir].short} 도착 정보 <small>대기 ${waiting[p]}명</small></h2>
+      ${waitNote}
+      ${list.map(b => busCard(b, p)).join('')}
+      <h2>노선 실시간 위치 <small>GPS · 15배속 시뮬레이션</small></h2>
+      ${routeMap()}
+      <h2>이용 방법</h2>
+      <div class="card how">
+        <div><span class="k">1</span><p><b>정류장 QR 스캔</b><span>앱 설치 없이 바로 이 정류장 정보가 열려요. 타는 방향(아캠행/천캠행)을 확인하세요.</span></p></div>
+        <div><span class="k">2</span><p><b>위치 · 여유 좌석 확인</b><span>차량 GPS 위치와 버스카드 승·하차 태그로 집계한 여유 인원을 보여줘요.</span></p></div>
+        <div><span class="k">3</span><p><b>좌석 예약 또는 대기 신청</b><span>만석이면 대기 신청하세요. 대기 수요는 추가 배차에 반영돼요.</span></p></div>
+      </div>`;
+  }
+
+  function drawCode(cv, text) {
+    const n = 21, ctx = cv.getContext('2d'), px = cv.width / n;
+    let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const rand = () => (h = (h * 1103515245 + 12345) >>> 0) / 2 ** 32;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#151a26';
+    const finder = (x, y) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+      const e = i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4);
+      if (e) ctx.fillRect((x + i) * px, (y + j) * px, px, px); } };
+    const inF = (x, y) => (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (!inF(x, y) && rand() < 0.5) ctx.fillRect(x * px, y * px, px, px);
+    finder(0, 0); finder(14, 0); finder(0, 14);
+  }
+
+  function renderTicket() {
+    let html = '<h2>내 예약</h2>';
+    if (mine) {
+      const b = buses.find(x => x.id === mine.busId);
+      const m = b ? etaMin(b, mine.point) : 0;
+      const here = b && dist(b, mine.point) === 0;
+      html += `<div class="ticket">
+        <div class="lbl">승차 정류장</div><div class="val" style="font-size:22px">${STOPS[ptStop(mine.point)].name}</div>
+        <div class="lbl" style="margin-top:2px">${DIRS[ptDir(mine.point)].name}</div>
+        <span class="status">${here ? '버스 도착 · 지금 승차하세요' : `${m}분 후 도착 · ${b ? where(b) : ''}`}</span>
+        <div class="grid">
+          <div><div class="lbl">차량</div><div class="val">${mine.busName}</div></div>
+          <div><div class="lbl">좌석</div><div class="seatno">${mine.seat}</div></div>
+        </div>
+        <div class="cut"></div>
+        <div class="code"><canvas id="qr" width="168" height="168"></canvas>
+          <div><div class="lbl">승차 시 버스카드를 태그하세요</div><div class="num">${mine.code}</div>
+          <div class="lbl" style="margin-top:6px">기사님께 이 화면을 보여주셔도 돼요</div></div></div>
+      </div>
+      <div style="margin-top:10px"><button class="btn danger" data-cancel>예약 취소</button></div>`;
+    } else if (myWait) {
+      html += `<div class="card"><div class="empty"><div class="big">⏳</div>
+        <b>${esc(ptName(myWait.point))}</b> 대기 신청 중이에요.<br>앞선 대기 약 ${otherWait[myWait.point]}명 · 자리가 나면 자동으로 좌석을 확보해요.</div>
+        <button class="btn danger" data-leave>대기 신청 취소</button></div>`;
+    } else {
+      html += `<div class="card"><div class="empty"><div class="big">🎫</div>예약한 좌석이 없어요.<br>실시간 탭에서 도착 버스를 골라 예약하세요.</div>
+        <button class="btn ghost" data-go="live">도착 버스 보기</button></div>`;
+    }
+    html += `<h2>최근 이용</h2><div class="card">${history.length
+      ? `<ul class="hist">${history.map(h => { const d = new Date(h.at); return `<li>${esc(h.text)}<span>${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${hhmm(d)}</span></li>`; }).join('')}</ul>`
+      : '<div class="empty" style="padding:14px">아직 이용 기록이 없어요.</div>'}</div>`;
+    view.innerHTML = html;
+    const cv = $('#qr'); if (cv && mine) drawCode(cv, mine.code);
+  }
+
+  function opsRows(d) {
+    // 해당 방향 승차 지점 (운행 순서대로, 도착 종점 제외)
+    const pts = d === 0 ? [...Array(N - 1)].map((_, i) => i) : [...Array(N - 1)].map((_, i) => N - 1 + i);
+    return pts.map(p => {
+      const soon = buses.filter(b => dist(b, p) > 0 && etaMin(b, p) <= 15);
+      const supply = soon.reduce((a, b) => a + avail(b), 0);
+      const wl = otherWait[p] + (myWait && myWait.point === p ? 1 : 0);
+      const need = waiting[p] > supply;
+      const total = Math.max(waiting[p], supply, 1);
+      return `<div class="ops-row ${need ? 'need' : ''}">
+        <div><div class="nm">${STOPS[ptStop(p)].name}</div>
+          <div class="dt">현장 대기 <b>${waiting[p]}명</b> · 대기 신청 <b>${wl}건</b> · 15분 내 여유좌석 <b>${supply}석</b></div>
+          <div class="bar"><i style="width:${Math.min(100, supply / total * 100)}%;background:var(--ok)"></i><i style="width:${Math.max(0, (waiting[p] - supply) / total * 100)}%;background:var(--hi)"></i></div>
+        </div>
+        <button class="btn sm ${need ? '' : 'ghost'}" data-dispatch="${p}" ${spareUsed >= SPARE_MAX ? 'disabled' : ''}>배차</button>
+      </div>`;
+    }).join('');
+  }
+
+  function renderOps() {
+    const totalWait = waiting.reduce((a, b) => a + b, 0);
+    const totalAvail = buses.reduce((a, b) => a + avail(b), 0);
+    const base = location.href.split('?')[0];
+    const links = STOPS.flatMap((s, i) => DIRS.map((d, k) => validDir(i, k)
+      ? `<a href="?stop=${s.id}&dir=${d.key}">${s.name} · ${d.short}<span>?stop=${s.id}&amp;dir=${d.key}</span></a>` : '')).join('');
+    view.innerHTML = `
+      <h2>운영 현황 <small>운영팀 화면</small></h2>
+      <div class="kpis">
+        <div class="kpi"><div class="k">전체 대기</div><div class="v">${totalWait}</div></div>
+        <div class="kpi"><div class="k">운행 여유석</div><div class="v">${totalAvail}</div></div>
+        <div class="kpi"><div class="k">예비 차량</div><div class="v">${SPARE_MAX - spareUsed}<span style="font-size:13px;color:var(--ink2)">/${SPARE_MAX}</span></div></div>
+      </div>
+      <h2>↓ 아산캠퍼스행 수요 <small>초록 공급 · 빨강 부족</small></h2>
+      <div class="card">${opsRows(0)}</div>
+      <h2>↑ 천안캠퍼스행 수요 <small>초록 공급 · 빨강 부족</small></h2>
+      <div class="card">${opsRows(1)}</div>
+      <h2>운행 차량</h2>
+      <div class="card">${buses.map(b => { const g = grade(b); return `<div class="ops-row"><div><div class="nm">${b.name} <span class="badge g-${g.c}">${g.t}</span></div><div class="dt">${DIRS[busDir(b)].short} · ${where(b)} · 탑승 ${b.onboard.size}명 · 예약 ${b.held.size + (isMineOn(b) ? 1 : 0)}석</div></div><div class="seat-txt">여유 <b>${avail(b)}</b></div></div>`; }).join('')}</div>
+      <h2>배차 기록</h2>
+      <div class="card log">${opsLog.length ? opsLog.map(l => `<div>${l.t} · ${l.text}</div>`).join('') : '아직 추가 배차가 없어요.'}</div>
+      <h2>정류장 QR 링크 <small>방향별로 인쇄해 부착</small></h2>
+      <div class="card qrlinks">${links}</div>
+      <p style="font-size:11.5px;color:var(--ink2);margin:10px 4px">링크 기준 주소: ${esc(base)}</p>`;
+  }
+
+  function render() {
+    $('#clock').textContent = `${hhmm(new Date())} 기준 · 실시간`;
+    $('#ticketDot').hidden = !(mine || myWait);
+    if (tab === 'live') renderLive();
+    else if (tab === 'ticket') renderTicket();
+    else renderOps();
+    if (sheetBus) updateSheetHead();
+  }
+
+  // ---------- 좌석 선택 시트 ----------
+  let sheetBus = null, sheetPoint = 0, picked = null;
+  function openSheet(b) {
+    sheetBus = b; sheetPoint = curPoint(); picked = null;
+    const free = new Set(freeSeats(b));
+    let cells = '';
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (c === 2) cells += '<div></div>';
+        const no = r * 4 + c + 1;
+        const cls = free.has(no) ? '' : (b.held.has(no) ? 'held' : 'taken');
+        cells += `<button class="seat ${cls}" data-seat="${no}" ${free.has(no) ? '' : 'disabled'} aria-label="${no}번 좌석">${no}</button>`;
+      }
+    }
+    $('#sheetContent').innerHTML = `
+      <h3>${b.name} 좌석 선택</h3>
+      <p class="desc" id="sheetHead"></p>
+      <div class="legend"><span><i></i>선택 가능</span><span><i style="background:var(--pri);border-color:var(--pri)"></i>선택</span><span><i style="background:var(--full-soft);border-color:var(--full-soft)"></i>탑승 중</span><span><i style="background:#eef0f5"></i>예약됨</span></div>
+      <div class="bus-front">운전석 · 앞문</div>
+      <div class="seatmap">${cells}</div>
+      <div class="row2"><button class="btn ghost" data-close>닫기</button><button class="btn" id="confirm" disabled>좌석을 선택하세요</button></div>`;
+    updateSheetHead();
+    $('#sheet').hidden = false;
+  }
+  function updateSheetHead() {
+    const h = $('#sheetHead'); if (!h || !sheetBus) return;
+    h.textContent = `${ptName(sheetPoint)} 승차 · ${dist(sheetBus, sheetPoint) === 0 ? '정차 중' : etaMin(sheetBus, sheetPoint) + '분 후 도착'} · 여유 ${avail(sheetBus)}석`;
+  }
+  function closeSheet() { $('#sheet').hidden = true; sheetBus = null; picked = null; }
+
+  // ---------- 이벤트 ----------
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button, [data-close]');
+    if (!t) return;
+    if (t.dataset.tab) {
+      tab = t.dataset.tab;
+      document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === t));
+      window.scrollTo(0, 0); render(); return;
+    }
+    if (t.dataset.go) { document.querySelector(`.tabbar [data-tab="${t.dataset.go}"]`).click(); return; }
+    if (t.dataset.dir !== undefined) { curDir = +t.dataset.dir; syncUrl(); render(); return; }
+    if (t.dataset.book) { const b = buses.find(x => x.id === t.dataset.book); if (b) openSheet(b); return; }
+    if (t.dataset.wait !== undefined) { joinWait(+t.dataset.wait); return; }
+    if (t.hasAttribute('data-leave')) { leaveWait(); return; }
+    if (t.hasAttribute('data-cancel')) { if (confirm('예약을 취소할까요?')) cancel(); return; }
+    if (t.dataset.dispatch !== undefined) { dispatch(+t.dataset.dispatch); return; }
+    if (t.hasAttribute('data-close')) { closeSheet(); return; }
+    if (t.dataset.seat) {
+      document.querySelectorAll('.seat.pick').forEach(x => x.classList.remove('pick'));
+      t.classList.add('pick'); picked = +t.dataset.seat;
+      const c = $('#confirm'); c.disabled = false; c.textContent = `${picked}번 좌석 예약`;
+      return;
+    }
+    if (t.id === 'confirm' && sheetBus && picked) {
+      const b = sheetBus;
+      if (!freeSeats(b).includes(picked)) { toast('방금 다른 학생이 이 좌석을 가져갔어요. 다른 좌석을 골라주세요.'); openSheet(b); return; }
+      if (dist(b, sheetPoint) === 0) { toast('버스가 이미 정차 중이에요. 바로 승차하세요.'); closeSheet(); return; }
+      reserve(b, sheetPoint, picked); closeSheet();
+      document.querySelector('.tabbar [data-tab="ticket"]').click();
+    }
+  });
+
+  function syncUrl() { try { window.history.replaceState(null, '', `?stop=${STOPS[cur].id}&dir=${DIRS[curDir].key}`); } catch (e) { /* file:// 등에서 무시 */ } }
+
+  const sel = $('#stopSelect');
+  sel.innerHTML = STOPS.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+  sel.value = cur;
+  sel.addEventListener('change', () => {
+    cur = +sel.value; fromQR = false;
+    if (!validDir(cur, curDir)) curDir = 1 - curDir;
+    showBanner(); syncUrl(); render();
+  });
+
+  function showBanner() {
+    const bn = $('#qrBanner');
+    bn.hidden = !fromQR;
+    if (fromQR) bn.innerHTML = `▣ <span><b>${STOPS[cur].name}</b> 정류장 QR로 접속했어요</span>`;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.hidden = false;
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 2600);
+  }
+
+  showBanner();
+  render();
+  setInterval(tick, 1000);
+})();
+
+</script>
+</body>
+</html>
